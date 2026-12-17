@@ -105,14 +105,9 @@ export default function RevenueMissingCalendar({
   return (
     <section className="max-w-full overflow-hidden rounded-sm border border-canton-dark/8 bg-white p-4 shadow-canton sm:p-5 md:max-w-md md:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-canton-dark">
-            {t('revenueMissingCalendarTitle')}
-          </h2>
-          <p className="mt-1 text-xs text-canton-dark/50">
-            {t('revenueMissingCalendarHint')}
-          </p>
-        </div>
+        <h2 className="text-base font-semibold text-canton-dark">
+          {t('revenueMissingCalendarTitle')}
+        </h2>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -194,21 +189,6 @@ export default function RevenueMissingCalendar({
             );
           })}
         </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-canton-dark/55">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-emerald-100 ring-1 ring-emerald-300" />
-          {t('revenueDayComplete')}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-canton-red/20 ring-1 ring-canton-red/40" />
-          {t('revenueDayIncomplete')}
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-white ring-1 ring-canton-dark/15" />
-          {t('revenueDayFuture')}
-        </span>
       </div>
     </section>
   );
