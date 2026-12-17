@@ -1,7 +1,7 @@
 /**
  * 營收缺記小日曆：標示選定月份哪些日子營收未齊。
  * 綠＝完整｜紅＝缺記／未齊｜白＝未來日
- * 電腦版縮小格子；有入帳日期以羅馬數字顯示當日營收合計（千元單位）。
+ * 電腦版縮小格子；有入帳日期以阿拉伯數字顯示當日營收合計（例：145,000）。
  */
 
 import { useMemo, useState } from 'react';
@@ -51,48 +51,11 @@ function statusClass(status: RevenueDayStatus, isSelected: boolean): string {
   }
 }
 
-/** 正整數轉羅馬數字 */
-function toRoman(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '';
-  const table: [number, string][] = [
-    [1000, 'M'],
-    [900, 'CM'],
-    [500, 'D'],
-    [400, 'CD'],
-    [100, 'C'],
-    [90, 'XC'],
-    [50, 'L'],
-    [40, 'XL'],
-    [10, 'X'],
-    [9, 'IX'],
-    [5, 'V'],
-    [4, 'IV'],
-    [1, 'I'],
-  ];
-  let value = Math.round(n);
-  let out = '';
-  for (const [unit, symbol] of table) {
-    while (value >= unit) {
-      out += symbol;
-      value -= unit;
-    }
-  }
-  return out;
-}
-
-/**
- * 小日曆營收金額：羅馬數字呈現。
- * ≥1000 以「千元」為單位（例：85000 → LXXXV千），格子才放得下；
- * 完整金額仍放在 title 提示。
- */
-function formatCalendarAmountRoman(amount: number, lang: string): string {
+/** 小日曆營收金額：完整阿拉伯數字（例：145000 → 145,000） */
+function formatCalendarAmount(amount: number, lang: string): string {
   if (!Number.isFinite(amount) || amount <= 0) return '';
-  if (amount >= 1000) {
-    const thousands = Math.round(amount / 1000);
-    const roman = toRoman(thousands);
-    return lang === 'en' ? `${roman}k` : `${roman}千`;
-  }
-  return toRoman(Math.round(amount));
+  const rounded = Math.round(amount);
+  return rounded.toLocaleString(lang === 'en' ? 'en-US' : 'zh-TW');
 }
 
 export default function RevenueMissingCalendar({
@@ -178,7 +141,7 @@ export default function RevenueMissingCalendar({
       </p>
 
       {/* 電腦版限制寬度＋固定格高，避免全寬 aspect-square 過大 */}
-      <div className="mt-3 w-full max-w-[22rem] md:max-w-[20rem]">
+      <div className="mt-3 w-full max-w-[24rem] md:max-w-[22rem]">
         <div className="grid grid-cols-7 gap-1 text-center">
           {weekdayLabels.map((label) => (
             <div
@@ -190,7 +153,7 @@ export default function RevenueMissingCalendar({
           ))}
           {cells.map((cell, index) => {
             if (!cell.dateISO || cell.day === null) {
-              return <div key={`pad-${index}`} className="h-12 md:h-11" />;
+              return <div key={`pad-${index}`} className="h-14 md:h-12" />;
             }
             const status = getRevenueDayStatus(
               cell.dateISO,
@@ -200,7 +163,7 @@ export default function RevenueMissingCalendar({
             const isSelected = cell.dateISO === selectedDate;
             const dayTotal = totalsByDate.get(cell.dateISO) ?? 0;
             const amountLabel =
-              dayTotal > 0 ? formatCalendarAmountRoman(dayTotal, lang) : '';
+              dayTotal > 0 ? formatCalendarAmount(dayTotal, lang) : '';
             const statusLabel =
               status === 'complete'
                 ? t('revenueDayComplete')
@@ -212,7 +175,7 @@ export default function RevenueMissingCalendar({
                 key={cell.dateISO}
                 type="button"
                 onClick={() => onSelectDate(cell.dateISO!)}
-                className={`flex h-12 flex-col items-center justify-center gap-0 rounded-sm px-0.5 transition-colors md:h-11 ${statusClass(status, isSelected)}`}
+                className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-sm px-0.5 transition-colors md:h-12 ${statusClass(status, isSelected)}`}
                 title={
                   amountLabel
                     ? `${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
@@ -223,7 +186,7 @@ export default function RevenueMissingCalendar({
                   {cell.day}
                 </span>
                 {amountLabel ? (
-                  <span className="mt-0.5 max-w-full truncate text-[8px] font-semibold leading-none tracking-tight opacity-85 md:text-[7px]">
+                  <span className="max-w-full break-all text-center font-mono text-[8px] font-semibold leading-tight tabular-nums opacity-85 md:text-[7px]">
                     {amountLabel}
                   </span>
                 ) : null}
