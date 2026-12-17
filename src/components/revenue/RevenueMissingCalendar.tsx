@@ -1,7 +1,7 @@
 /**
  * 營收缺記小日曆：標示選定月份哪些日子營收未齊。
  * 綠＝完整｜紅＝缺記／未齊｜白＝未來日
- * 電腦版縮小格子；日期以羅馬數字呈現；有入帳日期顯示當日營收合計。
+ * 電腦版縮小格子；有入帳日期以羅馬數字顯示當日營收合計（千元單位）。
  */
 
 import { useMemo, useState } from 'react';
@@ -51,50 +51,48 @@ function statusClass(status: RevenueDayStatus, isSelected: boolean): string {
   }
 }
 
-/** 日期轉羅馬數字（1–31） */
-function toRomanDay(day: number): string {
-  if (!Number.isInteger(day) || day < 1 || day > 31) return String(day);
+/** 正整數轉羅馬數字 */
+function toRoman(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '';
   const table: [number, string][] = [
-    [30, 'XXX'],
-    [20, 'XX'],
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
     [10, 'X'],
     [9, 'IX'],
     [5, 'V'],
     [4, 'IV'],
     [1, 'I'],
   ];
-  let n = day;
+  let value = Math.round(n);
   let out = '';
-  for (const [value, symbol] of table) {
-    while (n >= value) {
+  for (const [unit, symbol] of table) {
+    while (value >= unit) {
       out += symbol;
-      n -= value;
+      value -= unit;
     }
   }
   return out;
 }
 
-/** 小日曆格子用精簡金額（中文萬、英文 k） */
-function formatCalendarAmount(amount: number, lang: string): string {
+/**
+ * 小日曆營收金額：羅馬數字呈現。
+ * ≥1000 以「千元」為單位（例：85000 → LXXXV千），格子才放得下；
+ * 完整金額仍放在 title 提示。
+ */
+function formatCalendarAmountRoman(amount: number, lang: string): string {
   if (!Number.isFinite(amount) || amount <= 0) return '';
-  if (lang === 'zh') {
-    if (amount >= 10000) {
-      const wan = amount / 10000;
-      const text =
-        wan >= 10
-          ? String(Math.round(wan))
-          : wan.toFixed(1).replace(/\.0$/, '');
-      return `${text}萬`;
-    }
-    return amount.toLocaleString('zh-TW');
-  }
   if (amount >= 1000) {
-    const k = amount / 1000;
-    const text =
-      k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace(/\.0$/, '');
-    return `$${text}k`;
+    const thousands = Math.round(amount / 1000);
+    const roman = toRoman(thousands);
+    return lang === 'en' ? `${roman}k` : `${roman}千`;
   }
-  return `$${amount.toLocaleString('en-US')}`;
+  return toRoman(Math.round(amount));
 }
 
 export default function RevenueMissingCalendar({
@@ -202,7 +200,7 @@ export default function RevenueMissingCalendar({
             const isSelected = cell.dateISO === selectedDate;
             const dayTotal = totalsByDate.get(cell.dateISO) ?? 0;
             const amountLabel =
-              dayTotal > 0 ? formatCalendarAmount(dayTotal, lang) : '';
+              dayTotal > 0 ? formatCalendarAmountRoman(dayTotal, lang) : '';
             const statusLabel =
               status === 'complete'
                 ? t('revenueDayComplete')
@@ -217,15 +215,15 @@ export default function RevenueMissingCalendar({
                 className={`flex h-12 flex-col items-center justify-center gap-0 rounded-sm px-0.5 transition-colors md:h-11 ${statusClass(status, isSelected)}`}
                 title={
                   amountLabel
-                    ? `${cell.day} · ${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
-                    : `${cell.day} · ${statusLabel}`
+                    ? `${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
+                    : statusLabel
                 }
               >
-                <span className="text-[10px] font-semibold leading-none tracking-tight md:text-[9px]">
-                  {toRomanDay(cell.day)}
+                <span className="text-xs font-semibold leading-none tabular-nums md:text-[11px]">
+                  {cell.day}
                 </span>
                 {amountLabel ? (
-                  <span className="mt-0.5 max-w-full truncate font-mono text-[9px] leading-none opacity-80 md:text-[8px]">
+                  <span className="mt-0.5 max-w-full truncate text-[8px] font-semibold leading-none tracking-tight opacity-85 md:text-[7px]">
                     {amountLabel}
                   </span>
                 ) : null}
