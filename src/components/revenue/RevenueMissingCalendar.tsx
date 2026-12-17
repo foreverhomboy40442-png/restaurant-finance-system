@@ -1,7 +1,7 @@
 /**
  * 營收缺記小日曆：標示選定月份哪些日子營收未齊。
  * 綠＝完整｜紅＝缺記／未齊｜白＝未來日
- * 電腦版縮小格子；有入帳日期顯示當日營收合計。
+ * 電腦版縮小格子；日期以羅馬數字呈現；有入帳日期顯示當日營收合計。
  */
 
 import { useMemo, useState } from 'react';
@@ -49,6 +49,29 @@ function statusClass(status: RevenueDayStatus, isSelected: boolean): string {
     default:
       return ring;
   }
+}
+
+/** 日期轉羅馬數字（1–31） */
+function toRomanDay(day: number): string {
+  if (!Number.isInteger(day) || day < 1 || day > 31) return String(day);
+  const table: [number, string][] = [
+    [30, 'XXX'],
+    [20, 'XX'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let n = day;
+  let out = '';
+  for (const [value, symbol] of table) {
+    while (n >= value) {
+      out += symbol;
+      n -= value;
+    }
+  }
+  return out;
 }
 
 /** 小日曆格子用精簡金額（中文萬、英文 k） */
@@ -169,7 +192,7 @@ export default function RevenueMissingCalendar({
           ))}
           {cells.map((cell, index) => {
             if (!cell.dateISO || cell.day === null) {
-              return <div key={`pad-${index}`} className="h-11 md:h-10" />;
+              return <div key={`pad-${index}`} className="h-12 md:h-11" />;
             }
             const status = getRevenueDayStatus(
               cell.dateISO,
@@ -191,15 +214,15 @@ export default function RevenueMissingCalendar({
                 key={cell.dateISO}
                 type="button"
                 onClick={() => onSelectDate(cell.dateISO!)}
-                className={`flex h-11 flex-col items-center justify-center gap-0 rounded-sm px-0.5 transition-colors md:h-10 ${statusClass(status, isSelected)}`}
+                className={`flex h-12 flex-col items-center justify-center gap-0 rounded-sm px-0.5 transition-colors md:h-11 ${statusClass(status, isSelected)}`}
                 title={
                   amountLabel
-                    ? `${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
-                    : statusLabel
+                    ? `${cell.day} · ${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
+                    : `${cell.day} · ${statusLabel}`
                 }
               >
-                <span className="text-xs font-semibold leading-none tabular-nums md:text-[11px]">
-                  {cell.day}
+                <span className="text-[10px] font-semibold leading-none tracking-tight md:text-[9px]">
+                  {toRomanDay(cell.day)}
                 </span>
                 {amountLabel ? (
                   <span className="mt-0.5 max-w-full truncate font-mono text-[9px] leading-none opacity-80 md:text-[8px]">
