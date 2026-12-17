@@ -1,6 +1,7 @@
 /**
  * 營收缺記小日曆：標示選定月份哪些日子營收未齊。
  * 綠＝完整｜紅＝缺記／未齊｜白＝未來日
+ * 電腦版縮小格子；有入帳日期顯示當日營收合計。
  */
 
 import { useMemo, useState } from 'react';
@@ -9,6 +10,7 @@ import { toFinancialDateFromDate } from '../../types';
 import { useLanguage } from '../../context/LanguageContext';
 import {
   buildRevenuePeriodsByDate,
+  buildRevenueTotalsByDate,
   getRevenueDayStatus,
   listIncompleteRevenueDatesInMonth,
   type RevenueDayStatus,
@@ -49,6 +51,29 @@ function statusClass(status: RevenueDayStatus, isSelected: boolean): string {
   }
 }
 
+/** 小日曆格子用精簡金額（中文萬、英文 k） */
+function formatCalendarAmount(amount: number, lang: string): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '';
+  if (lang === 'zh') {
+    if (amount >= 10000) {
+      const wan = amount / 10000;
+      const text =
+        wan >= 10
+          ? String(Math.round(wan))
+          : wan.toFixed(1).replace(/\.0$/, '');
+      return `${text}萬`;
+    }
+    return amount.toLocaleString('zh-TW');
+  }
+  if (amount >= 1000) {
+    const k = amount / 1000;
+    const text =
+      k >= 10 ? String(Math.round(k)) : k.toFixed(1).replace(/\.0$/, '');
+    return `$${text}k`;
+  }
+  return `$${amount.toLocaleString('en-US')}`;
+}
+
 export default function RevenueMissingCalendar({
   revenues,
   selectedDate,
@@ -62,6 +87,11 @@ export default function RevenueMissingCalendar({
 
   const periodsByDate = useMemo(
     () => buildRevenuePeriodsByDate(revenues),
+    [revenues],
+  );
+
+  const totalsByDate = useMemo(
+    () => buildRevenueTotalsByDate(revenues),
     [revenues],
   );
 
@@ -89,7 +119,7 @@ export default function RevenueMissingCalendar({
   const [yLabel, mLabel] = viewMonth.split('-');
 
   return (
-    <section className="max-w-full overflow-hidden rounded-sm border border-canton-dark/8 bg-white p-4 shadow-canton sm:p-6">
+    <section className="max-w-full overflow-hidden rounded-sm border border-canton-dark/8 bg-white p-4 shadow-canton sm:p-5 md:max-w-md md:p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-canton-dark">
@@ -126,43 +156,60 @@ export default function RevenueMissingCalendar({
         {t('revenueMissingCount', { count: incompleteDates.length })}
       </p>
 
-      <div className="mt-3 grid grid-cols-7 gap-1 text-center">
-        {weekdayLabels.map((label) => (
-          <div
-            key={label}
-            className="py-1 text-[10px] font-medium uppercase tracking-wide text-canton-dark/40"
-          >
-            {label}
-          </div>
-        ))}
-        {cells.map((cell, index) => {
-          if (!cell.dateISO || cell.day === null) {
-            return <div key={`pad-${index}`} className="aspect-square" />;
-          }
-          const status = getRevenueDayStatus(
-            cell.dateISO,
-            periodsByDate,
-            todayISO,
-          );
-          const isSelected = cell.dateISO === selectedDate;
-          return (
-            <button
-              key={cell.dateISO}
-              type="button"
-              onClick={() => onSelectDate(cell.dateISO!)}
-              className={`aspect-square rounded-sm text-sm font-medium tabular-nums transition-colors ${statusClass(status, isSelected)}`}
-              title={
-                status === 'complete'
-                  ? t('revenueDayComplete')
-                  : status === 'incomplete'
-                    ? t('revenueDayIncomplete')
-                    : t('revenueDayFuture')
-              }
+      {/* 電腦版限制寬度＋固定格高，避免全寬 aspect-square 過大 */}
+      <div className="mt-3 w-full max-w-[22rem] md:max-w-[20rem]">
+        <div className="grid grid-cols-7 gap-1 text-center">
+          {weekdayLabels.map((label) => (
+            <div
+              key={label}
+              className="py-0.5 text-[10px] font-medium uppercase tracking-wide text-canton-dark/40"
             >
-              {cell.day}
-            </button>
-          );
-        })}
+              {label}
+            </div>
+          ))}
+          {cells.map((cell, index) => {
+            if (!cell.dateISO || cell.day === null) {
+              return <div key={`pad-${index}`} className="h-11 md:h-10" />;
+            }
+            const status = getRevenueDayStatus(
+              cell.dateISO,
+              periodsByDate,
+              todayISO,
+            );
+            const isSelected = cell.dateISO === selectedDate;
+            const dayTotal = totalsByDate.get(cell.dateISO) ?? 0;
+            const amountLabel =
+              dayTotal > 0 ? formatCalendarAmount(dayTotal, lang) : '';
+            const statusLabel =
+              status === 'complete'
+                ? t('revenueDayComplete')
+                : status === 'incomplete'
+                  ? t('revenueDayIncomplete')
+                  : t('revenueDayFuture');
+            return (
+              <button
+                key={cell.dateISO}
+                type="button"
+                onClick={() => onSelectDate(cell.dateISO!)}
+                className={`flex h-11 flex-col items-center justify-center gap-0 rounded-sm px-0.5 transition-colors md:h-10 ${statusClass(status, isSelected)}`}
+                title={
+                  amountLabel
+                    ? `${statusLabel} · $${dayTotal.toLocaleString('zh-TW')}`
+                    : statusLabel
+                }
+              >
+                <span className="text-xs font-semibold leading-none tabular-nums md:text-[11px]">
+                  {cell.day}
+                </span>
+                {amountLabel ? (
+                  <span className="mt-0.5 max-w-full truncate font-mono text-[9px] leading-none opacity-80 md:text-[8px]">
+                    {amountLabel}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-canton-dark/55">
