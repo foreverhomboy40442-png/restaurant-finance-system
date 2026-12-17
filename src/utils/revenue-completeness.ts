@@ -36,6 +36,20 @@ export function buildRevenuePeriodsByDate(
   return map;
 }
 
+/** 將營收列表聚合成「日期 → 當日金額合計」 */
+export function buildRevenueTotalsByDate(
+  revenues: readonly RevenueItem[],
+): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const item of revenues) {
+    const date = item.date as string;
+    const amount = Number(item.amount);
+    if (!Number.isFinite(amount) || amount < 0) continue;
+    map.set(date, (map.get(date) ?? 0) + amount);
+  }
+  return map;
+}
+
 /**
  * 單一日期狀態。
  * @param todayISO 今日 YYYY-MM-DD（未來日以此比較）
